@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NovaStore · Product Showcase</title>
+  <!-- Apply saved / system theme before first paint to avoid a flash -->
+  <script>
+    (function () {
+      var saved = localStorage.getItem("nova-theme");
+      var theme = saved || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      document.documentElement.setAttribute("data-theme", theme);
+      document.documentElement.classList.add("js"); // reveal animations only when JS runs
+    })();
+  </script>
+  <style>
+/* ============ Theme tokens ============ */
+:root {
+  --accent: #ff7a1a;
+  --accent-2: #ff9a3c;
+  --radius: 22px;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --font: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+
+[data-theme="dark"] {
+  --bg: #0b0b10;
+  --surface: #15151d;
+  --surface-2: #1d1d28;
+  --border: rgba(255, 255, 255, .08);
+  --text: #f4f4f7;
+  --muted: #a3a3b3;
+  --shadow: 0 24px 60px rgba(0, 0, 0, .55);
+  --glow: rgba(255, 122, 26, .35);
+  --prod-a: #4a4a5e;
+  --prod-b: #2c2c3a;
+  --prod-c: #6a6288;
+  --card-grad: linear-gradient(160deg, #1f1f2b 0%, #13131a 100%);
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --bg: #f5f5f8;
+  --surface: #ffffff;
+  --surface-2: #f0f0f5;
+  --border: rgba(15, 15, 30, .08);
+  --text: #16161d;
+  --muted: #5d5d6e;
+  --shadow: 0 24px 50px rgba(30, 30, 60, .12);
+  --glow: rgba(255, 122, 26, .22);
+  --prod-a: #c9cad4;
+  --prod-b: #a9aab8;
+  --prod-c: #e6e6ee;
+  --card-grad: linear-gradient(160deg, #ffffff 0%, #f1f1f6 100%);
+  color-scheme: light;
+}
+
+/* ============ Base ============ */
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+  overflow-x: hidden;
+  transition: background-color .5s var(--ease), color .5s var(--ease);
+}
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+svg { display: block; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+
+/* smooth colour cross-fade on theme switch (only while switching) */
+.theme-transition *, .theme-transition *::before, .theme-transition *::after {
+  transition: background-color .5s var(--ease), border-color .5s var(--ease),
+              color .5s var(--ease), fill .5s var(--ease), stroke .5s var(--ease),
+              box-shadow .5s var(--ease) !important;
+}
+
+.bg-glow {
+  position: fixed; inset: 0; pointer-events: none; z-index: -1;
+  background:
+    radial-gradient(600px 400px at 70% 20%, var(--glow), transparent 70%),
+    radial-gradient(500px 400px at 100% 100%, rgba(124, 92, 255, .12), transparent 70%);
+  transition: opacity .5s;
+}
+
+/* ============ Nav ============ */
+.nav {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  padding: 18px clamp(20px, 5vw, 64px);
+  backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  border-bottom: 1px solid var(--border);
+}
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.25rem; }
+.logo-mark {
+  width: 22px; height: 26px; border-radius: 6px;
+  background: linear-gradient(135deg, #ffb02e, var(--accent) 55%, #e2361a);
+  transform: skewX(-12deg);
+}
+.nav-links { display: flex; gap: 32px; }
+.nav-links a { position: relative; color: var(--muted); font-weight: 500; transition: color .25s; }
+.nav-links a:hover, .nav-links a.active { color: var(--text); }
+.nav-links a::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -8px; height: 2px;
+  background: var(--accent); border-radius: 2px;
+  transform: scaleX(0); transition: transform .3s var(--ease);
+}
+.nav-links a:hover::after, .nav-links a.active::after { transform: scaleX(1); }
+.nav-actions { display: flex; align-items: center; gap: 18px; }
+
+/* Theme toggle */
+.theme-toggle {
+  position: relative; width: 92px; height: 44px; padding: 0 12px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface);
+}
+.toggle-icon { position: relative; z-index: 1; width: 20px; height: 20px; transition: color .35s, transform .5s var(--ease); }
+.toggle-icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; }
+.toggle-icon.moon svg { fill: currentColor; stroke: none; }
+.toggle-thumb {
+  position: absolute; top: 4px; left: 4px; width: 42px; height: 34px; border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent-2), var(--accent));
+  box-shadow: 0 4px 16px var(--glow);
+  transition: transform .45s var(--ease);
+}
+[data-theme="dark"] .toggle-thumb { transform: translateX(42px); }
+[data-theme="dark"] .moon, [data-theme="light"] .sun { color: #fff; }
+[data-theme="dark"] .sun, [data-theme="light"] .moon { color: var(--muted); }
+.theme-toggle:active .toggle-thumb { width: 48px; }
+.theme-toggle.spin .toggle-icon { transform: rotate(360deg); }
+
+.cart {
+  position: relative; width: 44px; height: 44px; display: grid; place-items: center;
+  border: 0; background: none;
+}
+.cart svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.cart-count {
+  position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 4px;
+  border-radius: 9px; background: #ef4444; color: #fff; font-size: .7rem; font-weight: 700;
+  display: grid; place-items: center;
+  transform: scale(0); transition: transform .3s var(--ease);
+}
+.cart-count.show { transform: scale(1); }
+.cart-count.bump { animation: bump .4s var(--ease); }
+@keyframes bump { 50% { transform: scale(1.45); } }
+
+/* ============ Hero ============ */
+.hero {
+  display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: 40px;
+  padding: 60px clamp(20px, 5vw, 64px) 40px;
+  max-width: 1280px; margin: 0 auto;
+}
+.badge {
+  display: inline-block; padding: 6px 14px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border); font-size: .85rem;
+}
+h1 { font-size: clamp(2.6rem, 6vw, 4.6rem); line-height: 1.02; margin: 18px 0; letter-spacing: -.02em; }
+.accent {
+  background: linear-gradient(90deg, var(--accent-2), var(--accent));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.hero p { color: var(--muted); font-size: 1.15rem; max-width: 30ch; }
+.hero-cta { display: flex; gap: 14px; margin-top: 28px; flex-wrap: wrap; }
+.btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 14px 26px; border-radius: 999px; font-weight: 600;
+  transition: transform .3s var(--ease), box-shadow .3s var(--ease), background-color .3s;
+}
+.btn-primary { background: linear-gradient(135deg, var(--accent-2), var(--accent)); color: #fff; box-shadow: 0 10px 30px var(--glow); }
+.btn-primary:hover { transform: translateY(-3px); box-shadow: 0 16px 40px var(--glow); }
+.btn-primary span { transition: transform .3s var(--ease); }
+.btn-primary:hover span { transform: translateX(4px); }
+.btn-ghost { border: 1px solid var(--border); background: var(--surface); }
+.btn-ghost:hover { transform: translateY(-3px); border-color: var(--accent); }
+.play {
+  width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--text); color: var(--bg); font-size: .6rem;
+}
+
+.hero-visual { position: relative; height: 420px; display: grid; place-items: center; }
+.halo {
+  position: absolute; width: 340px; height: 340px; border-radius: 50%;
+  background: radial-gradient(circle, var(--glow), transparent 65%);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  animation: pulse 5s ease-in-out infinite;
+}
+.hero-product { position: relative; width: 320px; height: 320px; filter: drop-shadow(0 30px 40px rgba(0,0,0,.35)); }
+.float { animation: float 6s ease-in-out infinite; }
+.pedestal {
+  position: absolute; bottom: 30px; width: 300px; height: 46px; border-radius: 50%;
+  background: linear-gradient(var(--surface-2), var(--surface));
+  box-shadow: 0 6px 0 -2px var(--accent), 0 14px 40px var(--glow);
+}
+@keyframes float { 50% { transform: translateY(-16px) rotate(-2deg); } }
+@keyframes pulse { 50% { transform: scale(1.06); opacity: .8; } }
+
+/* ============ Gallery ============ */
+.gallery { max-width: 1280px; margin: 0 auto; padding: 40px clamp(20px, 5vw, 64px) 100px; }
+.gallery-head { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; margin-bottom: 32px; }
+.gallery-head h2 { margin: 0; font-size: 2rem; padding-left: 16px; border-left: 4px solid var(--accent); }
+.filters { display: flex; gap: 10px; flex-wrap: wrap; }
+.chip {
+  padding: 9px 20px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface); font-weight: 500;
+  transition: background-color .3s, color .3s, transform .2s, border-color .3s;
+}
+.chip:hover { border-color: var(--accent); transform: translateY(-2px); }
+.chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+
+.card {
+  position: relative; border-radius: var(--radius); overflow: hidden;
+  background: var(--card-grad); border: 1px solid var(--border);
+  transform-style: preserve-3d;
+  transition: transform .5s var(--ease), box-shadow .5s var(--ease), border-color .4s, opacity .5s var(--ease);
+}
+/* spotlight that follows the cursor (set by JS) */
+.card::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(400px circle at var(--mx, 50%) var(--my, 50%), var(--glow), transparent 45%);
+  transition: opacity .4s;
+}
+.card:hover, .card:focus-within {
+  transform: perspective(900px) translateY(-10px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  box-shadow: var(--shadow), 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.card:hover::before, .card:focus-within::before { opacity: 1; }
+
+.card-media { height: 240px; display: grid; place-items: center; padding: 24px; }
+.card-media svg { width: 72%; height: 100%; transition: transform .6s var(--ease); filter: drop-shadow(0 18px 22px rgba(0,0,0,.3)); }
+.card:hover .card-media svg { transform: scale(1.1) translateY(-6px) rotate(-3deg); }
+
+.card-body { padding: 0 26px 26px; }
+.tag { font-size: .75rem; text-transform: uppercase; letter-spacing: .1em; color: var(--accent); font-weight: 700; }
+.card h3 { margin: 6px 0 4px; font-size: 1.3rem; }
+.card p { margin: 0; color: var(--muted); }
+.card-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; }
+.price { font-size: 1.6rem; font-weight: 800; color: var(--accent); }
+
+.add, .fav {
+  display: grid; place-items: center; border-radius: 50%;
+  border: 1px solid var(--border); background: var(--surface-2);
+  transition: transform .3s var(--ease), background-color .3s, border-color .3s;
+}
+.add { width: 44px; height: 44px; }
+.add svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; transition: transform .4s var(--ease); }
+.add:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+.add:hover svg { transform: rotate(90deg); }
+.add.added { animation: pop .45s var(--ease); }
+
+.fav { position: absolute; top: 16px; right: 16px; width: 40px; height: 40px; z-index: 2; }
+.fav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; transition: fill .3s, stroke .3s; }
+.fav:hover { transform: scale(1.1); }
+.fav[aria-pressed="true"] svg { fill: #ef4444; stroke: #ef4444; }
+.fav[aria-pressed="true"] { animation: pop .45s var(--ease); }
+@keyframes pop { 40% { transform: scale(1.3); } }
+
+/* filtered-out cards */
+.card.is-hidden { opacity: 0; transform: scale(.92); pointer-events: none; }
+.card.is-gone { display: none; }
+
+/* ============ Fade-in on scroll ============ */
+.js .reveal:not(.in-view) { opacity: 0; transform: translateY(28px); }
+.reveal.in-view {
+  animation: fadeUp .8s var(--ease) both;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: none; }
+}
+/* once revealed, hand transform back to hover styles */
+.card.reveal.done { opacity: 1; transform: none; animation: none; }
+.card.reveal.done:hover, .card.reveal.done:focus-within { transform: perspective(900px) translateY(-10px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+.card.reveal.done.is-hidden { opacity: 0; transform: scale(.92); }
+
+/* ============ Toast ============ */
+.toast {
+  position: fixed; left: 50%; bottom: 28px; z-index: 50;
+  padding: 12px 22px; border-radius: 999px;
+  background: var(--text); color: var(--bg); font-weight: 600;
+  transform: translate(-50%, 120px); opacity: 0;
+  transition: transform .45s var(--ease), opacity .45s;
+}
+.toast.show { transform: translate(-50%, 0); opacity: 1; }
+
+/* ============ Responsive ============ */
+@media (max-width: 960px) {
+  .cards { grid-template-columns: repeat(2, 1fr); }
+  .hero { grid-template-columns: 1fr; text-align: center; }
+  .hero p { margin-inline: auto; }
+  .hero-cta { justify-content: center; }
+  .hero-visual { height: 340px; }
+  .nav-links { display: none; }
+}
+@media (max-width: 620px) {
+  .cards { grid-template-columns: 1fr; }
+  .gallery-head { flex-direction: column; align-items: flex-start; }
+}
+
+/* ============ Reduced motion ============ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .reveal { opacity: 1; transform: none; }
+  html { scroll-behavior: auto; }
+}
+  </style>
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="nav">
+    <a href="#" class="logo" aria-label="NovaStore home">
+      <span class="logo-mark" aria-hidden="true"></span>
+      NovaStore
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="#" class="active">Home</a>
+      <a href="#products">Products</a>
+      <a href="#">About</a>
+      <a href="#">Reviews</a>
+      <a href="#">Contact</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="theme-toggle" id="themeToggle" type="button" role="switch" aria-checked="true" aria-label="Dark mode">
+        <span class="toggle-icon sun" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><g stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>
+        </span>
+        <span class="toggle-icon moon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+        </span>
+        <span class="toggle-thumb" aria-hidden="true"></span>
+      </button>
+      <button class="cart" type="button" aria-label="Cart, 0 items">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/><circle cx="9.5" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg>
+        <span class="cart-count" id="cartCount">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <span class="badge reveal">🔥 Premium Products</span>
+        <h1 class="reveal" style="--d: 80ms">Discover <span class="accent">Innovation</span><br />in Style</h1>
+        <p class="reveal" style="--d: 160ms">Explore our curated collection of premium tech products designed for a better tomorrow.</p>
+        <div class="hero-cta reveal" style="--d: 240ms">
+          <a href="#products" class="btn btn-primary">Shop Now <span aria-hidden="true">→</span></a>
+          <a href="#products" class="btn btn-ghost"><span class="play" aria-hidden="true">▶</span> Browse Gallery</a>
+        </div>
+      </div>
+      <div class="hero-visual reveal" style="--d: 200ms" aria-hidden="true">
+        <div class="halo"></div>
+        <svg class="hero-product float" viewBox="0 0 200 200">
+          <defs>
+            <linearGradient id="hpBody" x1="0" x2="1" y1="0" y2="1">
+              <stop offset="0" stop-color="var(--prod-a)"/><stop offset="1" stop-color="var(--prod-b)"/>
+            </linearGradient>
+          </defs>
+          <path d="M40 110 C40 40 160 40 160 110" fill="none" stroke="url(#hpBody)" stroke-width="14" stroke-linecap="round"/>
+          <rect x="22" y="96" width="44" height="70" rx="20" fill="url(#hpBody)"/>
+          <rect x="134" y="96" width="44" height="70" rx="20" fill="url(#hpBody)"/>
+          <rect x="34" y="108" width="20" height="46" rx="10" fill="var(--prod-c)"/>
+          <rect x="146" y="108" width="20" height="46" rx="10" fill="var(--prod-c)"/>
+        </svg>
+        <div class="pedestal"></div>
+      </div>
+    </section>
+
+    <section class="gallery" id="products" aria-labelledby="gallery-title">
+      <div class="gallery-head">
+        <h2 id="gallery-title" class="reveal">Our Products</h2>
+        <div class="filters reveal" role="tablist" aria-label="Filter products">
+          <button class="chip active" data-filter="all" role="tab" aria-selected="true">All</button>
+          <button class="chip" data-filter="audio" role="tab" aria-selected="false">Audio</button>
+          <button class="chip" data-filter="wearables" role="tab" aria-selected="false">Wearables</button>
+        </div>
+      </div>
+
+      <div class="cards">
+        <!-- Card 1 -->
+        <article class="card reveal" data-category="audio" style="--d: 0ms">
+          <button class="fav" type="button" aria-label="Add Aura Max headphones to favourites" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg>
+          </button>
+          <div class="card-media">
+            <svg viewBox="0 0 200 160" aria-hidden="true">
+              <path d="M50 95 C50 30 150 30 150 95" fill="none" stroke="var(--prod-a)" stroke-width="11" stroke-linecap="round"/>
+              <rect x="34" y="82" width="36" height="58" rx="17" fill="var(--prod-b)"/>
+              <rect x="130" y="82" width="36" height="58" rx="17" fill="var(--prod-b)"/>
+              <rect x="44" y="92" width="16" height="38" rx="8" fill="var(--prod-c)"/>
+              <rect x="140" y="92" width="16" height="38" rx="8" fill="var(--prod-c)"/>
+            </svg>
+          </div>
+          <div class="card-body">
+            <span class="tag">Audio</span>
+            <h3>Aura Max Headphones</h3>
+            <p>40-hour battery, adaptive noise cancelling.</p>
+            <div class="card-foot">
+              <span class="price">₦520,000</span>
+              <button class="add" type="button" aria-label="Add Aura Max headphones to cart">
+                <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Card 2 -->
+        <article class="card reveal" data-category="wearables" style="--d: 120ms">
+          <button class="fav" type="button" aria-label="Add Pulse watch to favourites" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg>
+          </button>
+          <div class="card-media">
+            <svg viewBox="0 0 200 160" aria-hidden="true">
+              <rect x="80" y="8" width="40" height="144" rx="14" fill="var(--prod-b)"/>
+              <rect x="62" y="38" width="76" height="84" rx="22" fill="var(--prod-a)"/>
+              <rect x="70" y="46" width="60" height="68" rx="16" fill="#0b0b12"/>
+              <circle cx="100" cy="80" r="20" fill="none" stroke="#ff7a1a" stroke-width="5" stroke-dasharray="90 200" stroke-linecap="round" transform="rotate(-90 100 80)"/>
+              <circle cx="100" cy="80" r="12" fill="none" stroke="#7c5cff" stroke-width="4" stroke-dasharray="50 200" stroke-linecap="round" transform="rotate(-90 100 80)"/>
+              <rect x="138" y="64" width="6" height="14" rx="3" fill="var(--prod-c)"/>
+            </svg>
+          </div>
+          <div class="card-body">
+            <span class="tag">Wearables</span>
+            <h3>Pulse Smartwatch</h3>
+            <p>Health tracking with a 3-day battery.</p>
+            <div class="card-foot">
+              <span class="price">₦450,000</span>
+              <button class="add" type="button" aria-label="Add Pulse smartwatch to cart">
+                <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Card 3 -->
+        <article class="card reveal" data-category="audio" style="--d: 240ms">
+          <button class="fav" type="button" aria-label="Add Echo Buds to favourites" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg>
+          </button>
+          <div class="card-media">
+            <svg viewBox="0 0 200 160" aria-hidden="true">
+              <rect x="46" y="44" width="108" height="92" rx="30" fill="var(--prod-a)"/>
+              <path d="M46 78 H154" stroke="var(--prod-c)" stroke-width="2"/>
+              <ellipse cx="78" cy="58" rx="16" ry="12" fill="var(--prod-b)"/>
+              <ellipse cx="122" cy="58" rx="16" ry="12" fill="var(--prod-b)"/>
+              <circle cx="100" cy="104" r="3" fill="#22c55e"/>
+            </svg>
+          </div>
+          <div class="card-body">
+            <span class="tag">Audio</span>
+            <h3>Echo Buds Pro</h3>
+            <p>Spatial sound in a pocket-sized case.</p>
+            <div class="card-foot">
+              <span class="price">₦300,000</span>
+              <button class="add" type="button" aria-label="Add Echo Buds Pro to cart">
+                <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+(() => {
+  const root = document.documentElement;
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------- Theme toggle ---------- */
+  const toggle = document.getElementById("themeToggle");
+
+  function applyTheme(theme, animate) {
+    if (animate) {
+      root.classList.add("theme-transition");
+      toggle.classList.add("spin");
+      clearTimeout(applyTheme.t);
+      applyTheme.t = setTimeout(() => {
+        root.classList.remove("theme-transition");
+        toggle.classList.remove("spin");
+      }, 550);
+    }
+    root.setAttribute("data-theme", theme);
+    const dark = theme === "dark";
+    toggle.setAttribute("aria-checked", String(dark));
+    toggle.setAttribute("aria-label", dark ? "Dark mode on. Switch to light mode" : "Light mode on. Switch to dark mode");
+  }
+
+  applyTheme(root.getAttribute("data-theme") || "dark", false);
+
+  toggle.addEventListener("click", () => {
+    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    applyTheme(next, true);
+    localStorage.setItem("nova-theme", next);
+  });
+
+  // Follow OS changes only while the user hasn't chosen explicitly
+  matchMedia("(prefers-color-scheme: light)").addEventListener("change", (e) => {
+    if (!localStorage.getItem("nova-theme")) applyTheme(e.matches ? "light" : "dark", true);
+  });
+
+  /* ---------- Fade-in on scroll ---------- */
+  const reveals = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window && !reduceMotion) {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        const el = entry.target;
+        el.classList.add("in-view");
+        // after the entrance finishes, release transform so hover tilt works
+        el.addEventListener("animationend", () => el.classList.add("done"), { once: true });
+        io.unobserve(el);
+      });
+    }, { threshold: 0.15, rootMargin: "0px 0px -40px 0px" });
+    reveals.forEach((el) => io.observe(el));
+  } else {
+    reveals.forEach((el) => el.classList.add("in-view", "done"));
+  }
+
+  /* ---------- Card hover: 3D tilt + cursor spotlight ---------- */
+  const cards = document.querySelectorAll(".card");
+  const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+  if (finePointer && !reduceMotion) {
+    cards.forEach((card) => {
+      let frame;
+      card.addEventListener("pointermove", (e) => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          const r = card.getBoundingClientRect();
+          const x = (e.clientX - r.left) / r.width;
+          const y = (e.clientY - r.top) / r.height;
+          card.style.setProperty("--mx", `${x * 100}%`);
+          card.style.setProperty("--my", `${y * 100}%`);
+          card.style.setProperty("--ry", `${(x - 0.5) * 10}deg`);
+          card.style.setProperty("--rx", `${(0.5 - y) * 10}deg`);
+        });
+      });
+      card.addEventListener("pointerleave", () => {
+        cancelAnimationFrame(frame);
+        card.style.setProperty("--rx", "0deg");
+        card.style.setProperty("--ry", "0deg");
+      });
+    });
+  }
+
+  /* ---------- Category filter ---------- */
+  const chips = document.querySelectorAll(".chip");
+  const ease = "cubic-bezier(.22, 1, .36, 1)";
+  let filterTimer;
+
+  // 1) fade out cards being removed, 2) change layout, 3) FLIP the rest into place
+  function runFilter(filter) {
+    clearTimeout(filterTimer);
+    const matches = (c) => filter === "all" || c.dataset.category === filter;
+    let leaving = false;
+    cards.forEach((c) => {
+      if (!matches(c) && !c.classList.contains("is-gone")) { c.classList.add("is-hidden"); leaving = true; }
+    });
+
+    filterTimer = setTimeout(() => {
+      const before = new Map([...cards].map((c) => [c, c.getBoundingClientRect()]));
+      cards.forEach((c) => {
+        const show = matches(c);
+        c.classList.toggle("is-gone", !show);
+        c.classList.toggle("is-hidden", !show);
+      });
+      if (reduceMotion) return;
+      cards.forEach((c) => {
+        if (!matches(c)) return;
+        const b = before.get(c);
+        const a = c.getBoundingClientRect();
+        if (b.width === 0) {
+          c.animate([{ opacity: 0, transform: "scale(.92)" }, { opacity: 1, transform: "none" }], { duration: 450, easing: ease });
+        } else if (b.left !== a.left || b.top !== a.top) {
+          c.animate([{ transform: `translate(${b.left - a.left}px, ${b.top - a.top}px)` }, { transform: "none" }], { duration: 500, easing: ease });
+        }
+      });
+    }, leaving && !reduceMotion ? 300 : 0);
+  }
+
+  chips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      chips.forEach((c) => {
+        const on = c === chip;
+        c.classList.toggle("active", on);
+        c.setAttribute("aria-selected", String(on));
+      });
+      runFilter(chip.dataset.filter);
+    });
+  });
+
+  /* ---------- Favourites + cart ---------- */
+  const toast = document.getElementById("toast");
+  const cartCount = document.getElementById("cartCount");
+  const cartBtn = document.querySelector(".cart");
+  let count = 0;
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add("show");
+    clearTimeout(showToast.t);
+    showToast.t = setTimeout(() => toast.classList.remove("show"), 1800);
+  }
+
+  document.querySelectorAll(".fav").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const on = btn.getAttribute("aria-pressed") !== "true";
+      btn.setAttribute("aria-pressed", String(on));
+      const name = btn.closest(".card").querySelector("h3").textContent;
+      showToast(on ? `♥ ${name} saved` : `${name} removed from favourites`);
+    });
+  });
+
+  document.querySelectorAll(".add").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      count++;
+      cartCount.textContent = count;
+      cartCount.classList.add("show");
+      cartCount.classList.remove("bump");
+      void cartCount.offsetWidth; // restart animation
+      cartCount.classList.add("bump");
+      cartBtn.setAttribute("aria-label", `Cart, ${count} item${count === 1 ? "" : "s"}`);
+      btn.classList.remove("added");
+      void btn.offsetWidth;
+      btn.classList.add("added");
+      showToast(`${btn.closest(".card").querySelector("h3").textContent} added to cart`);
+    });
+  });
+})();
+  </script>
+</body>
+</html>
